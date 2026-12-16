@@ -4,7 +4,7 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.geometry.IntSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
@@ -23,7 +23,7 @@ import app.orubus.shaders.LiquidGlassUniforms
  * The AGSL stage does edge refraction, chromatic fringing, specular rim,
  * inner shadow, flowing wobble, travelling sheen and grain.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISI)
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal object GlassRender {
 
     /** Build the full liquid-glass [RenderEffect] for one panel. */
@@ -57,7 +57,9 @@ internal object GlassRender {
         shader.setColorUniform(LiquidGlassUniforms.TINT, tint)
 
         val blur = RenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
-        return blur.chainWith(RenderEffect.createRuntimeShaderEffect(shader, LiquidGlassUniforms.BACKDROP))
+        // chain: inner blur feeds the outer runtime shader as uBackdrop
+        val shaderEffect = RenderEffect.createRuntimeShaderEffect(shader, LiquidGlassUniforms.BACKDROP)
+        return RenderEffect.createChainEffect(shaderEffect, blur)
     }
 
     /** Blur-only backdrop for the API 31–32 path (no AGSL below 33). */

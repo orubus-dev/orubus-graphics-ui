@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -53,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.orubus.ui.LocalOrubus
@@ -95,12 +94,12 @@ fun OrubusCard(
         OrubusStyle.Brutalist -> OrubusCardStyle.Brutal
         OrubusStyle.Material -> OrubusCardStyle.Material
     }
-    val is = remember { MutableInteractionSource() }
+    val ics = remember { MutableInteractionSource() }
 
     val press = if (onClick != null) {
         Modifier
-            .pressScale(is)
-            .clickable(interactionSource = is, indication = null, onClick = onClick)
+            .pressScale(ics)
+            .clickable(interactionSource = ics, indication = null, onClick = onClick)
     } else Modifier
 
     when (resolved) {
@@ -280,8 +279,8 @@ fun OrubusMenuItem(
     trailing: String? = null
 ) {
     val look = LocalOrubus.current
-    val is = remember { MutableInteractionSource() }
-    val pressed by is.collectIsPressedAsState()
+    val ics = remember { MutableInteractionSource() }
+    val pressed by ics.collectIsPressedAsState()
     val rowShape = RoundedCornerShape(OrubusShape.radiusChip)
     val bg = when {
         danger -> OrubusColor.RED.copy(alpha = if (pressed) 0.30f else 0.14f)
@@ -291,8 +290,8 @@ fun OrubusMenuItem(
     Row(
         modifier
             .fillMaxWidth()
-            .pressScale(is, scaleDown = 0.97f)
-            .clickable(interactionSource = is, indication = null, onClick = onClick)
+            .pressScale(ics, scaleDown = 0.97f)
+            .clickable(interactionSource = ics, indication = null, onClick = onClick)
             .background(bg, rowShape)
             .padding(horizontal = OrubusSpace.m, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically

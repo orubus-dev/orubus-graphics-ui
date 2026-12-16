@@ -101,13 +101,13 @@ fun OrubusButton(
         }
 
         OrubusButtonStyle.Glass -> {
-            val is = remember { MutableInteractionSource() }
+            val ics = remember { MutableInteractionSource() }
             Box(
                 modifier
-                    .pressScale(is)
+                    .pressScale(ics)
                     .liquidGlass(shape, glassStyle, enabled = enabled || busy)
                     .clickable(
-                        interactionSource = is,
+                        interactionSource = ics,
                         indication = null,
                         enabled = enabled && !busy,
                         onClick = onClick
@@ -131,8 +131,8 @@ fun OrubusButton(
         }
 
         OrubusButtonStyle.Brutal -> {
-            val is = remember { MutableInteractionSource() }
-            val pressed by is.collectIsPressedAsState()
+            val ics = remember { MutableInteractionSource() }
+            val pressed by ics.collectIsPressedAsState()
             val depth by animateDpAsState(
                 targetValue = if (pressed) 0.dp else OrubusBrutal.shadowDepth,
                 animationSpec = OrubusMotion.press(),
@@ -141,12 +141,12 @@ fun OrubusButton(
             val brutalShape = RoundedCornerShape(OrubusShape.radiusBrutal)
             Box(
                 modifier
-                    .pressScale(is, scaleDown = 0.97f)
+                    .pressScale(ics, scaleDown = 0.97f)
                     .graphicsLayer {
                         translationY = (OrubusBrutal.shadowDepth.value - depth.value) * 0.6f * density
                     }
                     .clickable(
-                        interactionSource = is,
+                        interactionSource = ics,
                         indication = null,
                         enabled = enabled && !busy,
                         onClick = onClick
@@ -202,11 +202,11 @@ fun OrubusFab(
     content: @Composable BoxScope.() -> Unit
 ) {
     val look = LocalOrubus.current
-    val is = remember { MutableInteractionSource() }
+    val ics = remember { MutableInteractionSource() }
     Box(
         modifier
             .size(size)
-            .pressScale(is)
+            .pressScale(ics)
             .liquidGlass(CircleShape, GlassStyle.Crisp, enabled = enabled)
             .background(
                 brush = androidx.compose.ui.graphics.Brush.radialGradient(
@@ -220,7 +220,7 @@ fun OrubusFab(
                 shape = CircleShape
             )
             .clickable(
-                interactionSource = is,
+                interactionSource = ics,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick

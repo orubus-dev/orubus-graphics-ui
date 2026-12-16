@@ -167,13 +167,15 @@ private fun Shape.outlinePathOf(size: Size, layoutDirection: LayoutDirection, de
     return when (val outline = createOutline(size, layoutDirection, density)) {
         is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
         is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
-        is Outline.Path -> outline.path
+        is Outline.Generic -> outline.path
+        else -> Path()
     }
 }
 
 private fun Shape.cornerRadiusPx(size: Size, density: Density, fallback: Dp): Float {
+    // CircleShape is a RoundedCornerShape(percent = 50) value, so the
+    // RoundedCornerShape branch handles it with correct percent math.
     return when (this) {
-        is CircleShape -> size.minDimension / 2f
         is RoundedCornerShape -> this.topStart.toPx(size, density)
         else -> fallback.value * density.density
     }

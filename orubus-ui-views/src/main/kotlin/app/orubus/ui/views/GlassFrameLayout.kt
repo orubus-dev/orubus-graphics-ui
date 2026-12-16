@@ -251,7 +251,8 @@ class GlassFrameLayout @JvmOverloads constructor(
             this.shader = android.graphics.LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
                 ColorUtils.alphaColor(frostTop, Color.WHITE),
-                ColorUtils.alphaColor(frostBottom, Color.WHITE)
+                ColorUtils.alphaColor(frostBottom, Color.WHITE),
+                Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), frost)
@@ -266,7 +267,8 @@ class GlassFrameLayout @JvmOverloads constructor(
             this.shader = android.graphics.LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
                 ColorUtils.alphaColor(frostTop, Color.WHITE),
-                ColorUtils.alphaColor(frostBottom, Color.WHITE)
+                ColorUtils.alphaColor(frostBottom, Color.WHITE),
+                Shader.TileMode.CLAMP
             )
         }
         canvas.save()
@@ -301,7 +303,8 @@ class GlassFrameLayout @JvmOverloads constructor(
             this.shader = android.graphics.LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
                 ColorUtils.alphaColor(alphaTop / 255f, Color.WHITE),
-                ColorUtils.alphaColor(alphaBottom / 255f, Color.WHITE)
+                ColorUtils.alphaColor(alphaBottom / 255f, Color.WHITE),
+                Shader.TileMode.CLAMP
             )
         }
         val inset = p.strokeWidth / 2f

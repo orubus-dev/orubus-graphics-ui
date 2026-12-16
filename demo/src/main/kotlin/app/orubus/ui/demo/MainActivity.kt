@@ -67,7 +67,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            var dark by remember { mutableStateOf(isSystemInDarkTheme()) }
+            val initialDark = isSystemInDarkTheme()
+            var dark by remember { mutableStateOf(initialDark) }
             var style by remember { mutableStateOf(OrubusStyle.LiquidGlass) }
             OrubusTheme(style = style, darkTheme = dark) {
                 Showcase(

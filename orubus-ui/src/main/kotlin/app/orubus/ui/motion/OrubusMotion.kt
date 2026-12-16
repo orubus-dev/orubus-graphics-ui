@@ -55,7 +55,7 @@ object OrubusMotion {
     /** The house easing for non-spring fades — Material's emphasized curve. */
     val easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    fun <T> quick(): AnimationSpec<T> = tween(QUICK, easing = easing)
-    fun <T> base(): AnimationSpec<T> = tween(BASE, easing = easing)
-    fun <T> slow(): AnimationSpec<T> = tween(SLOW, easing = easing)
+    fun <T> quick(): FiniteAnimationSpec<T> = tween(QUICK, easing = easing)
+    fun <T> base(): FiniteAnimationSpec<T> = tween(BASE, easing = easing)
+    fun <T> slow(): FiniteAnimationSpec<T> = tween(SLOW, easing = easing)
 }

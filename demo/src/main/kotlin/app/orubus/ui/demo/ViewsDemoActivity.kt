@@ -1,5 +1,6 @@
 package app.orubus.ui.demo
 
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity

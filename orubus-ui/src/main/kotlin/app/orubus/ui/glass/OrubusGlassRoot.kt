@@ -65,11 +65,12 @@ fun OrubusGlassRoot(
                         // Pass 1: record the backdrop (panels stand down so
                         // the layer holds only what is BEHIND glass).
                         state.recording = true
+                        val scope = this
                         layer.record(
-                            density,
-                            layoutDirection,
-                            IntSizeSize(size.width, size.height)
-                        ) { this@onDrawWithContent.drawContent() }
+                            scope,
+                            scope.layoutDirection,
+                            IntSizeSize(scope.size.width, scope.size.height)
+                        ) { scope.drawContent() }
                         state.recording = false
                         // Pass 2: draw for real — panels now refract pass 1.
                         drawContent()
@@ -82,5 +83,5 @@ fun OrubusGlassRoot(
     }
 }
 
-private fun IntSizeSize(w: Float, h: Float): androidx.compose.ui.geometry.IntSize =
-    androidx.compose.ui.geometry.IntSize(w.roundToInt(), h.roundToInt())
+private fun IntSizeSize(w: Float, h: Float): androidx.compose.ui.unit.IntSize =
+    androidx.compose.ui.unit.IntSize(w.roundToInt(), h.roundToInt())

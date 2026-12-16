@@ -1,6 +1,6 @@
 package app.orubus.ui.components
 
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,11 +77,11 @@ fun OrubusChip(
     val look = LocalOrubus.current
     val fill = if (selected) (accent ?: look.accent) else Color.Transparent
     val chipShape = RoundedCornerShape(OrubusShape.radiusPill)
-    val is = remember { MutableInteractionSource() }
+    val ics = remember { MutableInteractionSource() }
     Box(
         modifier
-            .pressScale(is, scaleDown = 0.94f)
-            .clickable(interactionSource = is, indication = null, onClick = onClick)
+            .pressScale(ics, scaleDown = 0.94f)
+            .clickable(interactionSource = ics, indication = null, onClick = onClick)
             .background(fill, chipShape)
             .border(
                 width = if (selected) OrubusBrutal.borderWidth else 1.5.dp,
@@ -125,13 +126,13 @@ fun OrubusSwitch(
         animationSpec = OrubusMotion.snappy(),
         label = "orubus-switch-color"
     )
-    val is = remember { MutableInteractionSource() }
+    val ics = remember { MutableInteractionSource() }
     Box(
         modifier
             .width(52.dp)
             .height(30.dp)
-            .pressScale(is, scaleDown = 0.93f)
-            .clickable(interactionSource = is, indication = null) { onCheckedChange(!checked) }
+            .pressScale(ics, scaleDown = 0.93f)
+            .clickable(interactionSource = ics, indication = null) { onCheckedChange(!checked) }
             .liquidGlass(trackShape, GlassStyle.Crisp)
             .border(
                 width = if (look.style == OrubusStyle.Brutalist) OrubusBrutal.borderWidth else 1.5.dp,
