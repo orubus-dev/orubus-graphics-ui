@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toArgb
@@ -93,17 +94,22 @@ fun Modifier.liquidGlass(
                     useBackdrop && Build.VERSION.SDK_INT >= 33 -> {
                         val s = state!!
                         val l = layer!!
+                        // Backdrop texture lives at captureScale of root px.
+                        // Every geometry uniform below is expressed in TEXTURE
+                        // pixels; the draw call scales the texture back up so
+                        // the panel sees a full-res backdrop again.
+                        val sc = s.captureScale.coerceIn(0.15f, 1f)
                         val posInRoot = rootCoords!!.localPositionOf(panelCoords!!, Offset.Zero)
                         clipPath(path) {
                             val effect = GlassRender.liquidGlassEffect(
                                 layerSize = l.size,
-                                panelPos = posInRoot,
-                                panelSize = size,
-                                cornerRadiusPx = shape.cornerRadiusPx(size, this, style.corner),
-                                blurPx = style.blur.toPx(),
-                                edgeWidthPx = style.edgeWidth.toPx(),
-                                distortPx = style.distort.toPx(),
-                                flowPx = style.flow.toPx(),
+                                panelPos = Offset(posInRoot.x * sc, posInRoot.y * sc),
+                                panelSize = Size(size.width * sc, size.height * sc),
+                                cornerRadiusPx = shape.cornerRadiusPx(size, this, style.corner) * sc,
+                                blurPx = style.blur.toPx() * sc,
+                                edgeWidthPx = style.edgeWidth.toPx() * sc,
+                                distortPx = style.distort.toPx() * sc,
+                                flowPx = style.flow.toPx() * sc,
                                 spec = style.spec,
                                 sat = style.sat,
                                 time = s.time,
@@ -112,7 +118,9 @@ fun Modifier.liquidGlass(
                             try {
                                 l.renderEffect = effect.asComposeRenderEffect()
                                 translate(-posInRoot.x, -posInRoot.y) {
-                                    drawLayer(l)
+                                    scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
+                                        drawLayer(l)
+                                    }
                                 }
                             } finally {
                                 l.renderEffect = null
@@ -124,14 +132,17 @@ fun Modifier.liquidGlass(
                     // ---------- tier 2: real blur, drawn frost ----------
                     useBackdrop && Build.VERSION.SDK_INT >= 31 -> {
                         val l = layer!!
+                        val sc = state!!.captureScale.coerceIn(0.15f, 1f)
                         val posInRoot = rootCoords!!.localPositionOf(panelCoords!!, Offset.Zero)
                         clipPath(path) {
                             try {
                                 l.renderEffect = GlassRender.blurOnlyEffect(
-                                    style.blur.toPx()
+                                    style.blur.toPx() * sc
                                 ).asComposeRenderEffect()
                                 translate(-posInRoot.x, -posInRoot.y) {
-                                    drawLayer(l)
+                                    scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
+                                        drawLayer(l)
+                                    }
                                 }
                             } finally {
                                 l.renderEffect = null

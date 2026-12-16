@@ -22,6 +22,15 @@ class GlassState internal constructor(
 
     internal var rootCoordinates: LayoutCoordinates? = null
 
+    /**
+     * The backdrop is recorded at this fraction of the root's pixel size —
+     * the glass samples a small texture and the panel scales it back up
+     * (blur hides the softness). Roughly a 90%+ cut in per-frame GPU work
+     * versus full-resolution capture, which is what keeps mid-range GPUs
+     * off the ANR dialog.
+     */
+    internal var captureScale: Float = 1f
+
     var time: Float by mutableStateOf(0f)
         internal set
 }

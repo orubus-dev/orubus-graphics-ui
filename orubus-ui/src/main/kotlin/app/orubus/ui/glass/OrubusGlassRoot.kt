@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -43,6 +45,7 @@ import kotlin.math.roundToInt
 @Composable
 fun OrubusGlassRoot(
     modifier: Modifier = Modifier,
+    captureScale: Float = 0.35f,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -52,6 +55,8 @@ fun OrubusGlassRoot(
     // The engine needs RenderEffect (31+). Below that, panels take the
     // drawn-frost tier and the root skips the two-pass record entirely.
     val engineOn = Build.VERSION.SDK_INT >= 31
+    val scale = captureScale.coerceIn(0.15f, 1f)
+    state.captureScale = scale
 
     // The shared glass clock — every panel flows in lockstep.
     LaunchedEffect(state) {
@@ -70,14 +75,20 @@ fun OrubusGlassRoot(
                     onDrawWithContent {
                         if (engineOn) {
                             // Pass 1: record the backdrop (panels stand down so
-                            // the layer holds only what is BEHIND glass).
+                            // the layer holds only what is BEHIND glass). The
+                            // capture runs at [scale] of the real pixels — the
+                            // blur melts the detail, the GPU keeps the change.
                             state.recording = true
                             val scope = this
                             layer.record(
                                 scope,
                                 scope.layoutDirection,
-                                IntSizeSize(scope.size.width, scope.size.height)
-                            ) { scope.drawContent() }
+                                IntSizeSize(scope.size.width * scale, scope.size.height * scale)
+                            ) {
+                                scale(scale, scale, pivot = Offset.Zero) {
+                                    scope.drawContent()
+                                }
+                            }
                             state.recording = false
                         }
                         // Pass 2: draw for real — panels now refract pass 1.
