@@ -1,5 +1,7 @@
 package app.orubus.ui.glass
 
+import android.os.Build
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -47,6 +49,10 @@ fun OrubusGlassRoot(
     val layer: GraphicsLayer = rememberGraphicsLayer()
     val state = remember(layer) { GlassState(layer) }
 
+    // The engine needs RenderEffect (31+). Below that, panels take the
+    // drawn-frost tier and the root skips the two-pass record entirely.
+    val engineOn = Build.VERSION.SDK_INT >= 31
+
     // The shared glass clock — every panel flows in lockstep.
     LaunchedEffect(state) {
         while (true) {
@@ -56,22 +62,24 @@ fun OrubusGlassRoot(
         }
     }
 
-    CompositionLocalProvider(LocalGlassState provides state) {
+    CompositionLocalProvider(LocalGlassState provides if (engineOn) state else null) {
         Box(
             modifier
                 .onGloballyPositioned { state.rootCoordinates = it }
                 .drawWithCache {
                     onDrawWithContent {
-                        // Pass 1: record the backdrop (panels stand down so
-                        // the layer holds only what is BEHIND glass).
-                        state.recording = true
-                        val scope = this
-                        layer.record(
-                            scope,
-                            scope.layoutDirection,
-                            IntSizeSize(scope.size.width, scope.size.height)
-                        ) { scope.drawContent() }
-                        state.recording = false
+                        if (engineOn) {
+                            // Pass 1: record the backdrop (panels stand down so
+                            // the layer holds only what is BEHIND glass).
+                            state.recording = true
+                            val scope = this
+                            layer.record(
+                                scope,
+                                scope.layoutDirection,
+                                IntSizeSize(scope.size.width, scope.size.height)
+                            ) { scope.drawContent() }
+                            state.recording = false
+                        }
                         // Pass 2: draw for real — panels now refract pass 1.
                         drawContent()
                     }
