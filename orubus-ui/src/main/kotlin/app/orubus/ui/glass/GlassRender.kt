@@ -26,8 +26,47 @@ import app.orubus.shaders.LiquidGlassUniforms
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal object GlassRender {
 
-    /** Build the full liquid-glass [RenderEffect] for one panel. */
-    fun liquidGlassEffect(
+    /**
+     * Whether this device can still compile and run the AGSL program.
+     * Set once, never reset: the first failure (a wedged GPU stack, a
+     * driver that refuses the program) degrades EVERY panel to the drawn
+     * frost tier instead of crashing the frame loop — the app keeps
+     * working, the look simply loses its refraction.
+     */
+    @Volatile
+    var agslAvailable: Boolean = true
+        private set
+
+    /** Build the full liquid-glass [RenderEffect] for one panel, or null
+     *  when the device's shader stack is out of service (frost fallback). */
+    fun liquidGlassEffectOrNull(
+        layerSize: IntSize,
+        panelPos: Offset,
+        panelSize: Size,
+        cornerRadiusPx: Float,
+        blurPx: Float,
+        edgeWidthPx: Float,
+        distortPx: Float,
+        flowPx: Float,
+        spec: Float,
+        sat: Float,
+        time: Float,
+        tint: Int
+    ): RenderEffect? {
+        if (!agslAvailable) return null
+        return runCatching {
+            liquidGlassEffect(
+                layerSize, panelPos, panelSize, cornerRadiusPx, blurPx,
+                edgeWidthPx, distortPx, flowPx, spec, sat, time, tint
+            )
+        }.onFailure { e ->
+            agslAvailable = false
+            android.util.Log.w("orubus-glass", "AGSL unavailable — frost fallback", e)
+        }.getOrNull()
+    }
+
+    /** The raw builder — AGSL compile happens here, guarded by the caller. */
+    private fun liquidGlassEffect(
         layerSize: IntSize,
         panelPos: Offset,
         panelSize: Size,
@@ -63,8 +102,15 @@ internal object GlassRender {
     }
 
     /** Blur-only backdrop for the API 31–32 path (no AGSL below 33). */
-    fun blurOnlyEffect(blurPx: Float): RenderEffect =
-        RenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
+    fun blurOnlyEffectOrNull(blurPx: Float): RenderEffect? {
+        if (!agslAvailable) return null
+        return runCatching {
+            RenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
+        }.onFailure { e ->
+            agslAvailable = false
+            android.util.Log.w("orubus-glass", "RenderEffect blur unavailable — frost fallback", e)
+        }.getOrNull()
+    }
 
     /** Reusable AGSL flow program for material-flow surfaces. */
     fun flowShader(): RuntimeShader = RuntimeShader(AGSL_FLOW)

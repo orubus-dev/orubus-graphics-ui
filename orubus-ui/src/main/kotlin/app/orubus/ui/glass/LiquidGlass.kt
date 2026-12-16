@@ -91,6 +91,8 @@ fun Modifier.liquidGlass(
 
                 when {
                     // ---------- tier 1: full AGSL pipeline ----------
+                    // guarded: a device whose shader stack went sick falls
+                    // through to frost instead of crashing the frame loop
                     useBackdrop && Build.VERSION.SDK_INT >= 33 -> {
                         val s = state!!
                         val l = layer!!
@@ -100,30 +102,36 @@ fun Modifier.liquidGlass(
                         // the panel sees a full-res backdrop again.
                         val sc = s.captureScale.coerceIn(0.15f, 1f)
                         val posInRoot = rootCoords!!.localPositionOf(panelCoords!!, Offset.Zero)
-                        clipPath(path) {
-                            val effect = GlassRender.liquidGlassEffect(
-                                layerSize = l.size,
-                                panelPos = Offset(posInRoot.x * sc, posInRoot.y * sc),
-                                panelSize = Size(size.width * sc, size.height * sc),
-                                cornerRadiusPx = shape.cornerRadiusPx(size, this, style.corner) * sc,
-                                blurPx = style.blur.toPx() * sc,
-                                edgeWidthPx = style.edgeWidth.toPx() * sc,
-                                distortPx = style.distort.toPx() * sc,
-                                flowPx = style.flow.toPx() * sc,
-                                spec = style.spec,
-                                sat = style.sat,
-                                time = s.time,
-                                tint = resolvedTint.toArgb()
-                            )
-                            try {
-                                l.renderEffect = effect.asComposeRenderEffect()
-                                translate(-posInRoot.x, -posInRoot.y) {
-                                    scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
-                                        drawLayer(l)
+                        val effect = GlassRender.liquidGlassEffectOrNull(
+                            layerSize = l.size,
+                            panelPos = Offset(posInRoot.x * sc, posInRoot.y * sc),
+                            panelSize = Size(size.width * sc, size.height * sc),
+                            cornerRadiusPx = shape.cornerRadiusPx(size, this, style.corner) * sc,
+                            blurPx = style.blur.toPx() * sc,
+                            edgeWidthPx = style.edgeWidth.toPx() * sc,
+                            distortPx = style.distort.toPx() * sc,
+                            flowPx = style.flow.toPx() * sc,
+                            spec = style.spec,
+                            sat = style.sat,
+                            time = s.time,
+                            tint = resolvedTint.toArgb()
+                        )
+                        if (effect != null) {
+                            clipPath(path) {
+                                try {
+                                    l.renderEffect = effect.asComposeRenderEffect()
+                                    translate(-posInRoot.x, -posInRoot.y) {
+                                        scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
+                                            drawLayer(l)
+                                        }
                                     }
+                                } finally {
+                                    l.renderEffect = null
                                 }
-                            } finally {
-                                l.renderEffect = null
+                            }
+                        } else {
+                            clipPath(path) {
+                                drawFrost(path, look.dark, resolvedTint, style.fallbackAlpha)
                             }
                         }
                         drawHairline(path, look.dark)
@@ -134,18 +142,19 @@ fun Modifier.liquidGlass(
                         val l = layer!!
                         val sc = state!!.captureScale.coerceIn(0.15f, 1f)
                         val posInRoot = rootCoords!!.localPositionOf(panelCoords!!, Offset.Zero)
-                        clipPath(path) {
-                            try {
-                                l.renderEffect = GlassRender.blurOnlyEffect(
-                                    style.blur.toPx() * sc
-                                ).asComposeRenderEffect()
-                                translate(-posInRoot.x, -posInRoot.y) {
-                                    scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
-                                        drawLayer(l)
+                        val blurEffect = GlassRender.blurOnlyEffectOrNull(style.blur.toPx() * sc)
+                        if (blurEffect != null) {
+                            clipPath(path) {
+                                try {
+                                    l.renderEffect = blurEffect.asComposeRenderEffect()
+                                    translate(-posInRoot.x, -posInRoot.y) {
+                                        scale(1f / sc, 1f / sc, pivot = Offset.Zero) {
+                                            drawLayer(l)
+                                        }
                                     }
+                                } finally {
+                                    l.renderEffect = null
                                 }
-                            } finally {
-                                l.renderEffect = null
                             }
                         }
                         drawFrost(path, look.dark, resolvedTint, style.fallbackAlpha)
