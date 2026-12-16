@@ -1,0 +1,6 @@
+# JitPack: publishes the library modules to Maven Local on each build.
+# Coordinates: com.github.orubus-dev.orubus-graphics-ui:<module>:<tag>
+jdk:
+  - openjdk17
+install:
+  - ./gradlew :orubus-shaders:publishToMavenLocal :orubus-ui:publishToMavenLocal :orubus-ui-views:publishToMavenLocal

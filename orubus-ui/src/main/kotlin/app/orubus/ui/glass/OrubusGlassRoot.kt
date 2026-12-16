@@ -1,0 +1,86 @@
+package app.orubus.ui.glass
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  OrubusGlassRoot — the glass engine of a window.
+ *
+ *  Place it at the top of your screen composition, above everything that
+ *  glass panels should refract:
+ *
+ *      OrubusGlassRoot {
+ *          FlowingBackground()          // what glass samples
+ *          AppContent()                 // normal UI
+ *          GlassMenuHost(state)         // overlays stay in-window → real glass
+ *      }
+ *
+ *  Every frame the root records its content into a GraphicsLayer; each
+ *  [Modifier.liquidGlass] panel then re-draws the recorded backdrop under
+ *  itself, blurred and refracted by the AGSL liquid-glass program. Panels
+ *  inside a root get TRUE glass; panels outside one gracefully degrade to a
+ *  hand-drawn scrim.
+ *
+ *  `overlay` renders above `content` in the same window — menus, sheets and
+ *  popovers must live here so their glass can see the app behind them
+ *  (separate Popup windows would be invisible to the engine).
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+@Composable
+fun OrubusGlassRoot(
+    modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
+    content: @Composable BoxScope.() -> Unit
+) {
+    val layer: GraphicsLayer = rememberGraphicsLayer()
+    val state = remember(layer) { GlassState(layer) }
+
+    // The shared glass clock — every panel flows in lockstep.
+    LaunchedEffect(state) {
+        while (true) {
+            withFrameNanos { nanos ->
+                state.time = (nanos % 3_600_000_000_000L) / 1_000_000_000f
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalGlassState provides state) {
+        Box(
+            modifier
+                .onGloballyPositioned { state.rootCoordinates = it }
+                .drawWithCache {
+                    onDrawWithContent {
+                        // Pass 1: record the backdrop (panels stand down so
+                        // the layer holds only what is BEHIND glass).
+                        state.recording = true
+                        layer.record(
+                            density,
+                            layoutDirection,
+                            IntSizeSize(size.width, size.height)
+                        ) { this@onDrawWithContent.drawContent() }
+                        state.recording = false
+                        // Pass 2: draw for real — panels now refract pass 1.
+                        drawContent()
+                    }
+                }
+        ) {
+            content()
+            overlay()
+        }
+    }
+}
+
+private fun IntSizeSize(w: Float, h: Float): androidx.compose.ui.geometry.IntSize =
+    androidx.compose.ui.geometry.IntSize(w.roundToInt(), h.roundToInt())

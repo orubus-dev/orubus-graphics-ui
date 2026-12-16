@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="OrubusGlassView">
+        <attr name="orubusBlurRadius" format="dimension" />
+        <attr name="orubusCornerRadius" format="dimension" />
+        <attr name="orubusEdgeWidth" format="dimension" />
+        <attr name="orubusDistort" format="dimension" />
+        <attr name="orubusFlow" format="dimension" />
+        <attr name="orubusSpec" format="float" />
+        <attr name="orubusTint" format="color" />
+    </declare-styleable>
+
+    <declare-styleable name="OrubusFlowView">
+        <attr name="orubusColorA" format="color" />
+        <attr name="orubusColorB" format="color" />
+        <attr name="orubusColorC" format="color" />
+        <attr name="orubusSpeed" format="float" />
+    </declare-styleable>
+</resources>
