@@ -107,7 +107,7 @@ fun Modifier.liquidGlass(
                             panelPos = Offset(posInRoot.x * sc, posInRoot.y * sc),
                             panelSize = Size(size.width * sc, size.height * sc),
                             cornerRadiusPx = shape.cornerRadiusPx(size, this, style.corner) * sc,
-                            blurPx = style.blur.toPx() * sc,
+                            blurPx = (style.blur.toPx() * sc).coerceAtLeast(1f),
                             edgeWidthPx = style.edgeWidth.toPx() * sc,
                             distortPx = style.distort.toPx() * sc,
                             dispersion = style.dispersion,
@@ -127,6 +127,10 @@ fun Modifier.liquidGlass(
                                             drawLayer(l)
                                         }
                                     }
+                                } catch (t: Throwable) {
+                                    // a GPU hiccup mid-frame must never kill
+                                    // the draw — frost takes this panel
+                                    drawFrost(path, look.dark, resolvedTint, style.fallbackAlpha)
                                 } finally {
                                     l.renderEffect = null
                                 }
@@ -144,7 +148,8 @@ fun Modifier.liquidGlass(
                         val l = layer!!
                         val sc = state!!.captureScale.coerceIn(0.15f, 1f)
                         val posInRoot = rootCoords!!.localPositionOf(panelCoords!!, Offset.Zero)
-                        val blurEffect = GlassRender.blurOnlyEffectOrNull(style.blur.toPx() * sc)
+                        val blurPx = (style.blur.toPx() * sc).coerceAtLeast(1f)
+                        val blurEffect = GlassRender.blurOnlyEffectOrNull(blurPx)
                         if (blurEffect != null) {
                             clipPath(path) {
                                 try {
@@ -204,14 +209,36 @@ private fun Shape.cornerRadiusPx(size: Size, density: Density, fallback: Dp): Fl
 }
 
 private fun DrawScope.drawFrost(path: Path, dark: Boolean, tint: Color, fallbackAlpha: Float) {
-    val top = if (dark) Color.White.copy(alpha = fallbackAlpha) else Color.White.copy(alpha = 0.55f)
-    val bottom = if (dark) Color.White.copy(alpha = fallbackAlpha * 0.35f) else Color.White.copy(alpha = 0.38f)
+    // the frost must READ as glass even on the fallback tier — the iPad Notes
+    // menu look: a real translucent slab, a soft depth shadow, a bright top
+    // wash and a whisper of grain. A near-invisible 0.05 wash was the "liquid
+    // glass is just a border" bug.
+    val base = if (dark) {
+        // dark frost: lift the surface, never wash it out past 0.22
+        (fallbackAlpha.coerceAtLeast(0.11f) * 1.6f).coerceAtMost(0.24f)
+    } else {
+        (fallbackAlpha.coerceAtLeast(0.34f) * 1.3f).coerceAtMost(0.62f)
+    }
+    val top = if (dark) Color.White.copy(alpha = base) else Color.White.copy(alpha = base + 0.06f)
+    val bottom = if (dark) Color.White.copy(alpha = base * 0.55f) else Color.White.copy(alpha = base * 0.72f)
+
+    // soft depth shadow hugging the silhouette (outside the panel)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.14f)
+    for ((w, a) in listOf(9f to 0.16f, 5f to 0.22f, 2.5f to 0.30f)) {
+        drawPath(
+            path = path,
+            color = shadowColor.copy(alpha = shadowColor.alpha * a / 0.30f * (if (dark) 1f else 0.8f)),
+            style = Stroke(width = w.dp.toPx())
+        )
+    }
+
     clipPath(path) {
         drawRect(brush = Brush.verticalGradient(listOf(top, bottom)))
+        // top-left specular wash — the light source cue
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (dark) 0.10f else 0.30f),
+                    Color.White.copy(alpha = if (dark) 0.16f else 0.42f),
                     Color.Transparent
                 ),
                 center = Offset(size.width * 0.12f, size.height * 0.02f),
@@ -223,10 +250,11 @@ private fun DrawScope.drawFrost(path: Path, dark: Boolean, tint: Color, fallback
 }
 
 private fun DrawScope.drawHairline(path: Path, dark: Boolean) {
-    val alpha = if (dark) 0.22f else 0.55f
+    // the bevel: bright rim outside, dark seam inside — the glass thickness
+    // cue that survives every tier
     drawPath(
         path = path,
-        color = Color.White.copy(alpha = alpha),
-        style = Stroke(width = 1.dp.toPx())
+        color = Color.White.copy(alpha = if (dark) 0.30f else 0.72f),
+        style = Stroke(width = 1.1.dp.toPx())
     )
 }
