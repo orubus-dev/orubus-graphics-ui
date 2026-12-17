@@ -211,6 +211,8 @@ class GlassFrameLayout @JvmOverloads constructor(
         rs.setFloatUniform(LiquidGlassUniforms.CORNER_RADIUS, cornerPx)
         rs.setFloatUniform(LiquidGlassUniforms.EDGE_WIDTH, edgeWidthDp * densityPx)
         rs.setFloatUniform(LiquidGlassUniforms.DISTORT, distortDp * densityPx)
+        rs.setFloatUniform(LiquidGlassUniforms.DISPERSION, 0.45f)
+        rs.setFloatUniform(LiquidGlassUniforms.DEPTH, 0.20f)
         rs.setFloatUniform(LiquidGlassUniforms.FLOW, flowDp * densityPx)
         rs.setFloatUniform(LiquidGlassUniforms.SPEC, specular)
         rs.setFloatUniform(LiquidGlassUniforms.SAT, saturation)

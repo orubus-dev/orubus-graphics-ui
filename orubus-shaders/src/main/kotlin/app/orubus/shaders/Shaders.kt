@@ -33,8 +33,14 @@ object LiquidGlassUniforms {
     const val PANEL_POS = "uPanelPos"
     const val PANEL_SIZE = "uPanelSize"
     const val CORNER_RADIUS = "uCornerRadius"
+    /** height of the refracting band measured inward from the rim (px). */
     const val EDGE_WIDTH = "uEdgeWidth"
+    /** refraction amount — how far the lens pulls the backdrop at the rim (px). */
     const val DISTORT = "uDistort"
+    /** chromatic dispersion strength along the refraction gradient (0..1). */
+    const val DISPERSION = "uDispersion"
+    /** lens depth — curves the refraction toward the panel center (0..1). */
+    const val DEPTH = "uDepth"
     const val FLOW = "uFlow"
     const val SPEC = "uSpec"
     const val SAT = "uSat"
@@ -87,82 +93,108 @@ uniform float2 uPanelSize;
 uniform float  uCornerRadius;
 uniform float  uEdgeWidth;
 uniform float  uDistort;
+uniform float  uDispersion;
+uniform float  uDepth;
 uniform float  uFlow;
 uniform float  uSpec;
 uniform float  uSat;
 uniform float  uTime;
 layout(color) uniform float4 uTint;
 
-// Signed distance to a rounded rectangle centered at c, half extents h.
-float sdRoundRect(float2 c, float2 h, float r) {
-    float2 q = abs(c) - (h - r);
+// Signed distance to a rounded rectangle centered at origin, half extents h.
+float sdRRect(float2 p, float2 h, float r) {
+    float2 q = abs(p) - (h - r);
     return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+// Outward normal of the rounded-rect SDF at p (unit length).
+float2 gradSdRRect(float2 p, float2 h, float r) {
+    float2 q = abs(p) - (h - r);
+    float2 oq = max(q, float2(0.0));
+    float l = length(oq);
+    if (l > 0.0001) return sign(p) * oq / l;
+    // interior straight region — axis-aligned normal
+    if (q.x > q.y) return float2(sign(p.x), 0.0);
+    return float2(0.0, sign(p.y));
+}
+
+// The circle map: 1 - sqrt(1 - x^2). Edge-band displacement curve —
+// maximum at the rim, easing to zero at the band's inner boundary.
+// This curve is what makes the bend read as thick glass instead of a smear.
+float circleMap(float x) { return 1.0 - sqrt(1.0 - x * x); }
+
 float4 main(float2 fragCoord) {
     // ---- geometry -------------------------------------------------------
-    float2 layerPos = fragCoord + uFragOffset;        // position in backdrop space
-    float2 p    = layerPos - uPanelPos;               // panel-local position
-    float2 half2 = uPanelSize * 0.5;
-    float2 c    = p - half2;                          // centered position
+    float2 layerPos = fragCoord + uFragOffset;   // position in backdrop space
+    float2 p     = layerPos - uPanelPos;         // panel-local position
+    float2 h     = uPanelSize * 0.5;
+    float2 c     = p - h;                        // centered position
 
-    float r     = min(uCornerRadius, min(half2.x, half2.y));
-    float sdf   = sdRoundRect(c, half2, r);
-    float inside = max(-sdf, 0.0);                    // px from the edge inward
+    float r   = min(uCornerRadius, min(h.x, h.y));
+    float sdf = sdRRect(c, h, r);
+    float n_in = -sdf;                           // px inside the silhouette
+    float2 n  = gradSdRRect(c, h, r);            // outward normal
 
-    // edge proximity: 1.0 at the rim, 0.0 past the bevel width
-    float ew    = min(uEdgeWidth, min(half2.x, half2.y) * 0.5);
-    float edge  = clamp(inside / max(ew, 0.001), 0.0, 1.0);
-    float rim   = 1.0 - edge;
+    // refraction band height: never wider than the smallest half-extent
+    float rh = min(uEdgeWidth, min(h.x, h.y));
+    // band position: 1.0 at the rim, 0.0 at the band's inner boundary
+    float band = clamp(n_in / max(rh, 0.001), 0.0, 1.0);
 
-    // ---- flowing wobble --------------------------------------------------
-    float w1 = sin(p.y * 0.012 + uTime * 0.9) * cos(p.x * 0.010 - uTime * 0.7);
-    float w2 = sin(p.x * 0.014 + uTime * 0.8 + w1 * 1.3);
-    float2 wob = float2(w1, w2) * uFlow;
+    // ---- living wobble — subtle, rim-weighted so the interior stays stable
+    float w1 = sin(p.y * 0.016 + uTime * 0.9) * cos(p.x * 0.012 - uTime * 0.7);
+    float2 wob = float2(w1, -w1) * uFlow * (0.30 + 0.70 * band);
 
-    // ---- refraction: bulge the backdrop outward near the rim -------------
-    float2 dir = c / max(length(c), 0.001);
-    float bulge = rim * rim * uDistort;
-    float2 disp = dir * bulge + wob * (0.30 + 0.70 * rim);
-
-    // clamp sampling into the backdrop (keeps uLayerSize load-bearing and
-    // stops refraction from pulling in undefined pixels at the borders)
-    float2 maxLayer = max(uLayerSize, float2(1.0));
-
-    // chromatic aberration - fringe slightly larger per channel
-    float2 base = clamp(layerPos + disp, float2(0.0), maxLayer - float2(1.0));
+    // ---- sampling (refraction) ------------------------------------------
+    float2 safeMax = max(uLayerSize - float2(1.0), float2(1.0));
+    float2 sPos = layerPos - wob;
     float4 col;
-    col.a = 1.0;
-    col.r = uBackdrop.eval(clamp(base + disp * 0.02, float2(0.0), maxLayer - float2(1.0))).r;
-    col.g = uBackdrop.eval(clamp(base + disp * 0.012, float2(0.0), maxLayer - float2(1.0))).g;
-    col.b = uBackdrop.eval(base).b;
+    if (n_in >= rh) {
+        // interior — clean sample, the lens only bends near the rim
+        col = uBackdrop.eval(clamp(sPos, float2(0.0), safeMax));
+    } else {
+        // the lens: displacement follows the circle map, deepest at the rim
+        float d = circleMap(1.0 - band) * min(uDistort, rh);
+        // depth effect tips the gradient toward the panel center — a bulge
+        float2 dir = normalize(n + uDepth * normalize(c + float2(0.0001)) + float2(0.0001));
+        float2 base = clamp(sPos - dir * d, float2(0.0), safeMax);
+        // chromatic dispersion — channels split along the bend direction,
+        // strongest where the bend is deepest (the rim), gone at the boundary
+        float2 off = dir * (d * uDispersion * 0.55);
+        col.r = uBackdrop.eval(clamp(base - off, float2(0.0), safeMax)).r;
+        col.g = uBackdrop.eval(clamp(base, float2(0.0), safeMax)).g;
+        col.b = uBackdrop.eval(clamp(base + off, float2(0.0), safeMax)).b;
+        col.a = 1.0;
+    }
 
-    // ---- clarity: saturation lift + gentle brightness ---------------------
+    // ---- clarity: saturation lift ----------------------------------------
     float lum = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
     col.rgb = mix(float3(lum), col.rgb, uSat);
 
     // ---- material tint -----------------------------------------------------
     col.rgb = mix(col.rgb, uTint.rgb, clamp(uTint.a, 0.0, 1.0));
 
-    // ---- specular rim: light from the top-left -----------------------------
-    float2 toEdge = c / max(length(c), 0.001);
-    float facing  = 0.5 + 0.5 * dot(-toEdge, normalize(float2(-0.7, -0.7)));
-    float spec    = pow(rim, 3.0) * (0.22 + 0.78 * facing) * uSpec;
-    col.rgb += float3(spec);
+    // ---- specular rim: light from the top-left, wrapped on the true SDF ----
+    float facing = 0.5 + 0.5 * dot(n, normalize(float2(-0.7, -0.7)));
+    float spec = pow(band, 2.0) * (0.30 + 0.70 * facing) * uSpec;
+    col.rgb += float3(spec * 0.42);
 
-    // ---- inner shadow along the bottom seam --------------------------------
-    float bottom = clamp((half2.y - c.y) / max(ew, 0.001), 0.0, 1.0);
-    col.rgb -= float3(pow(1.0 - bottom, 2.0) * 0.085 * uSpec);
+    // bright hairline just inside the rim — the glass thickness cue
+    float hair = exp(-pow((n_in - 1.6) * 1.1, 2.0)) * 0.16 * uSpec;
+    col.rgb += float3(hair);
+
+    // ---- inner shadow along the top seam (light enters from the top) ------
+    float top = clamp((c.y + h.y) / max(rh, 0.001), 0.0, 1.0);
+    col.rgb -= float3(pow(1.0 - top, 2.0) * 0.07 * uSpec);
 
     // ---- travelling sheen ---------------------------------------------------
     float diag = (p.x + p.y) / max(uPanelSize.x + uPanelSize.y, 1.0);
-    float sheenPos = fract(uTime * 0.055);
-    float sheen = exp(-pow((diag - sheenPos) * 13.0, 2.0)) * 0.05 * uSpec;
+    float sheenPos = fract(uTime * 0.05);
+    float sheen = exp(-pow((diag - sheenPos) * 12.0, 2.0)) * 0.045 * uSpec;
     col.rgb += float3(sheen);
 
     // ---- fine grain against banding ------------------------------------------
     float grain = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
-    col.rgb += float3((grain - 0.5) * 0.012);
+    col.rgb += float3((grain - 0.5) * 0.010);
 
     return col;
 }

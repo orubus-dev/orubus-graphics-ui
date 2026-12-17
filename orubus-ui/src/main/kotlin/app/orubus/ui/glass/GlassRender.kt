@@ -47,6 +47,8 @@ internal object GlassRender {
         blurPx: Float,
         edgeWidthPx: Float,
         distortPx: Float,
+        dispersion: Float,
+        depth: Float,
         flowPx: Float,
         spec: Float,
         sat: Float,
@@ -57,7 +59,7 @@ internal object GlassRender {
         return runCatching {
             liquidGlassEffect(
                 layerSize, panelPos, panelSize, cornerRadiusPx, blurPx,
-                edgeWidthPx, distortPx, flowPx, spec, sat, time, tint
+                edgeWidthPx, distortPx, dispersion, depth, flowPx, spec, sat, time, tint
             )
         }.onFailure { e ->
             agslAvailable = false
@@ -74,6 +76,8 @@ internal object GlassRender {
         blurPx: Float,
         edgeWidthPx: Float,
         distortPx: Float,
+        dispersion: Float,
+        depth: Float,
         flowPx: Float,
         spec: Float,
         sat: Float,
@@ -89,6 +93,8 @@ internal object GlassRender {
         shader.setFloatUniform(LiquidGlassUniforms.CORNER_RADIUS, cornerRadiusPx)
         shader.setFloatUniform(LiquidGlassUniforms.EDGE_WIDTH, edgeWidthPx)
         shader.setFloatUniform(LiquidGlassUniforms.DISTORT, distortPx)
+        shader.setFloatUniform(LiquidGlassUniforms.DISPERSION, dispersion)
+        shader.setFloatUniform(LiquidGlassUniforms.DEPTH, depth)
         shader.setFloatUniform(LiquidGlassUniforms.FLOW, flowPx)
         shader.setFloatUniform(LiquidGlassUniforms.SPEC, spec)
         shader.setFloatUniform(LiquidGlassUniforms.SAT, sat)

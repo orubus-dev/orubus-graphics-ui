@@ -110,6 +110,8 @@ fun Modifier.liquidGlass(
                             blurPx = style.blur.toPx() * sc,
                             edgeWidthPx = style.edgeWidth.toPx() * sc,
                             distortPx = style.distort.toPx() * sc,
+                            dispersion = style.dispersion,
+                            depth = style.depth,
                             flowPx = style.flow.toPx() * sc,
                             spec = style.spec,
                             sat = style.sat,
