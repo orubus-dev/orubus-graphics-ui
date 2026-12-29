@@ -9,7 +9,6 @@ import android.graphics.Shader
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
-import androidx.annotation.RequiresApi
 import app.orubus.shaders.FlowUniforms
 import app.orubus.shaders.AGSL_FLOW
 
@@ -31,14 +30,34 @@ class FlowView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     var colorA: Int = 0xFF7B5CFF.toInt()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var colorB: Int = 0xFF22C4AE.toInt()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var colorC: Int = 0xFFFFD23F.toInt()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var speed: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
-    private val epochNanos = System.nanoTime()
+    private val clock = FlowClock()
     private var agslShader: RuntimeShader? = null
     private val fallbackPaint = Paint()
-    private var animating = true
+    private val flowPaint = Paint()
 
     init {
         context.obtainStyledAttributes(attrs, R.styleable.OrubusFlowView).apply {
@@ -57,17 +76,18 @@ class FlowView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
-        val t = ((System.nanoTime() - epochNanos) / 1_000_000_000f) * speed
 
-        if (Build.VERSION.SDK_INT >= 33 && agslShader != null) {
+        if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated && agslShader != null) {
+            val t = clock.frame(System.nanoTime(), speed)
             val shader = agslShader!!
             shader.setFloatUniform(FlowUniforms.RESOLUTION, width.toFloat(), height.toFloat())
             shader.setFloatUniform(FlowUniforms.TIME, t)
             shader.setColorUniform(FlowUniforms.COLOR_A, colorA)
             shader.setColorUniform(FlowUniforms.COLOR_B, colorB)
             shader.setColorUniform(FlowUniforms.COLOR_C, colorC)
-            val paint = Paint().apply { this.shader = shader }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            flowPaint.shader = shader
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), flowPaint)
+            if (clock.running && isShown && speed != 0f) postInvalidateOnAnimation()
         } else {
             fallbackPaint.shader = LinearGradient(
                 0f, 0f, width.toFloat(), height.toFloat(),
@@ -77,22 +97,21 @@ class FlowView @JvmOverloads constructor(
             )
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fallbackPaint)
         }
-
-        if (animating && isShown) postInvalidateOnAnimation()
     }
 
     /** Stop the flow (e.g. when the screen pauses) to save battery. */
     fun pauseFlow() {
-        animating = false
+        clock.paused = true
     }
 
     fun resumeFlow() {
-        animating = true
+        clock.paused = false
         postInvalidateOnAnimation()
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        animating = visibility == android.view.View.VISIBLE
+        clock.visible = visibility == VISIBLE
+        if (clock.running) postInvalidateOnAnimation()
     }
 }

@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "app.orubus.ui.views"
     compileSdk = 35
+    publishing { singleVariant("release") }
 
     defaultConfig {
         minSdk = 24
@@ -23,6 +24,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":orubus-shaders"))
     implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
 }

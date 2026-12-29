@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "app.orubus.ui"
     compileSdk = 35
+    publishing { singleVariant("release") }
 
     defaultConfig {
         minSdk = 26
